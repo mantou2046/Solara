@@ -145,6 +145,9 @@ export async function onRequest(context: any) {
       status = 206;
     }
     headers.set("Content-Length", String(contentLength));
+    headers.set("X-Debug-RangeOpt", JSON.stringify(rangeOpt ?? null));
+    headers.set("X-Debug-ObjRange", JSON.stringify(object.range ?? null));
+    headers.set("X-Debug-ObjSize", String(object.size));
     return new Response(object.body, { status, headers });
   }
 
