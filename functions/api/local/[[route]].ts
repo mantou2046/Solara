@@ -127,27 +127,29 @@ export async function onRequest(context: any) {
       const ext = key.split(".").pop()?.toLowerCase() || "";
       headers.set("Content-Type", CONTENT_TYPES[ext] || "application/octet-stream");
     }
+    // 仅当本次确实按显式区间取回时才回 206；整对象取回一律 200。
+    // 注：本运行时 R2 对整对象 get 也会填充 range（全长），不能以此判分段；
+    // 且 CF 边缘会消费 Range 头自行分段，函数侧收到什么就按什么处理。
     let status = 200;
     let contentLength = object.size;
-    if (object.range) {
-      const r: any = object.range;
+    if (rangeOpt) {
       let offset: number;
       let length: number;
-      if (typeof r.suffix === "number") {
-        length = Math.min(r.suffix, object.size);
+      if (typeof rangeOpt.suffix === "number") {
+        length = Math.min(rangeOpt.suffix, object.size);
         offset = object.size - length;
       } else {
-        offset = typeof r.offset === "number" ? r.offset : 0;
-        length = typeof r.length === "number" ? r.length : object.size - offset;
+        offset = typeof rangeOpt.offset === "number" ? rangeOpt.offset : 0;
+        length =
+          typeof rangeOpt.length === "number"
+            ? Math.min(rangeOpt.length, object.size - offset)
+            : object.size - offset;
       }
       headers.set("Content-Range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
       contentLength = length;
       status = 206;
     }
     headers.set("Content-Length", String(contentLength));
-    headers.set("X-Debug-RangeOpt", JSON.stringify(rangeOpt ?? null));
-    headers.set("X-Debug-ObjRange", JSON.stringify(object.range ?? null));
-    headers.set("X-Debug-ObjSize", String(object.size));
     return new Response(object.body, { status, headers });
   }
 
