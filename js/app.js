@@ -1174,24 +1174,41 @@ function setupEventHandlers() {
             );
             let added = 0;
             let duplicates = 0;
+            let updated = 0;
             items.forEach((raw) => {
                 const song = sanitizeImportedSong(raw);
                 if (!song) return;
                 const key = getSongKey(song);
                 if (key && existingKeys.has(key)) {
                     duplicates++;
+                    // 已存在的条目用曲库最新数据刷新（如后补的封面 pic）
+                    const existing = state.playlistSongs.find((s) => getSongKey(s) === key);
+                    if (existing) {
+                        let changed = false;
+                        ["pic", "name", "artist", "album"].forEach((field) => {
+                            if (song[field] && existing[field] !== song[field]) {
+                                existing[field] = song[field];
+                                changed = true;
+                            }
+                        });
+                        if (changed) updated++;
+                    }
                     return;
                 }
                 state.playlistSongs.push(song);
                 if (key) existingKeys.add(key);
                 added++;
             });
-            if (added > 0) {
+            if (added > 0 || updated > 0) {
                 savePlayerState();
                 renderPlaylist(state, dom, getPlaylistCallbacks());
                 switchLibraryTab("playlist", dom, { updateMobileLibraryActionVisibility });
-                const duplicateHint = duplicates > 0 ? `（${duplicates} 首已存在跳过）` : "";
-                showNotification(`本地曲库已载入 ${added} 首${duplicateHint}`, "success", dom);
+                if (added > 0) {
+                    const duplicateHint = duplicates > 0 ? `（${duplicates} 首已存在跳过）` : "";
+                    showNotification(`本地曲库已载入 ${added} 首${duplicateHint}`, "success", dom);
+                } else {
+                    showNotification(`已更新 ${updated} 首歌曲信息`, "success", dom);
+                }
             } else {
                 showNotification("本地曲库歌曲已全部在播放列表中", "warning", dom);
             }

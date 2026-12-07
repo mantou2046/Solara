@@ -17,6 +17,10 @@ const CONTENT_TYPES: Record<string, string> = {
   ogg: "audio/ogg",
   opus: "audio/opus",
   wav: "audio/wav",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
 };
 
 function json(data: unknown, status = 200) {
@@ -56,7 +60,11 @@ export async function onRequest(context: any) {
       album: t.album || "",
       source: "local",
       lyric_id: t.id,
-      pic: "",
+      // 封面必须是绝对 URL：前端只认 http(s) 开头的 pic 直链
+      pic: t.coverKey
+        ? `${url.origin}/api/local/file/` +
+          String(t.coverKey).split("/").map(encodeURIComponent).join("/")
+        : "",
       pic_id: "",
       url_id: t.id,
     }));
