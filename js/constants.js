@@ -231,11 +231,17 @@ export const API = {
     },
 
     getSongUrl: (song, quality = "320") => {
+        if (song && song.source === "local") {
+            return `/api/local/url?id=${encodeURIComponent(song.id)}`;
+        }
         const signature = API.generateSignature();
         return `${API.baseUrl}?types=url&id=${song.id}&source=${song.source || "netease"}&br=${quality}&s=${signature}`;
     },
 
     getLyric: (song) => {
+        if (song && song.source === "local") {
+            return `/api/local/lyric?id=${encodeURIComponent(song.lyric_id || song.id)}`;
+        }
         const signature = API.generateSignature();
         return `${API.baseUrl}?types=lyric&id=${song.lyric_id || song.id}&source=${song.source || "netease"}&s=${signature}`;
     },

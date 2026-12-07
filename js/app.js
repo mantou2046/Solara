@@ -75,6 +75,8 @@ import {
     removeFromPlaylist,
     exportPlaylist,
     handleImportPlaylistChange,
+    extractPlaylistItems,
+    sanitizeImportedSong,
     updateAllTabsIndicators
 } from "./features/playlist.js";
 import {
@@ -1147,6 +1149,62 @@ function setupEventHandlers() {
     }
     if (dom.mobileClearPlaylistBtn) {
         dom.mobileClearPlaylistBtn.addEventListener("click", () => clearPlaylist(state, dom, getPlaylistCallbacks()));
+    }
+
+    // 本地曲库（R2）：拉取清单并入播放列表
+    async function loadLocalLibrary() {
+        try {
+            const response = await fetch("/api/local/list");
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const payload = await response.json();
+            const items = extractPlaylistItems(payload);
+            if (!Array.isArray(items) || items.length === 0) {
+                showNotification("本地曲库还是空的", "warning", dom);
+                return;
+            }
+            if (!Array.isArray(state.playlistSongs)) {
+                state.playlistSongs = [];
+            }
+            const existingKeys = new Set(
+                state.playlistSongs
+                    .map(getSongKey)
+                    .filter((key) => typeof key === "string" && key !== "")
+            );
+            let added = 0;
+            let duplicates = 0;
+            items.forEach((raw) => {
+                const song = sanitizeImportedSong(raw);
+                if (!song) return;
+                const key = getSongKey(song);
+                if (key && existingKeys.has(key)) {
+                    duplicates++;
+                    return;
+                }
+                state.playlistSongs.push(song);
+                if (key) existingKeys.add(key);
+                added++;
+            });
+            if (added > 0) {
+                savePlayerState();
+                renderPlaylist(state, dom, getPlaylistCallbacks());
+                switchLibraryTab("playlist", dom, { updateMobileLibraryActionVisibility });
+                const duplicateHint = duplicates > 0 ? `（${duplicates} 首已存在跳过）` : "";
+                showNotification(`本地曲库已载入 ${added} 首${duplicateHint}`, "success", dom);
+            } else {
+                showNotification("本地曲库歌曲已全部在播放列表中", "warning", dom);
+            }
+        } catch (error) {
+            console.error("加载本地曲库失败:", error);
+            showNotification("本地曲库加载失败，请稍后重试", "error", dom);
+        }
+    }
+    if (dom.localLibraryBtn) {
+        dom.localLibraryBtn.addEventListener("click", loadLocalLibrary);
+    }
+    if (dom.mobileLocalLibraryBtn) {
+        dom.mobileLocalLibraryBtn.addEventListener("click", loadLocalLibrary);
     }
 
     // 收藏列表导入与导出
