@@ -97,7 +97,27 @@ export async function onRequest(context: any) {
       return new Response(null, { status: 200, headers });
     }
 
-    const object = await env.MUSIC_BUCKET.get(key, { range: request.headers });
+    // 手工解析 Range 头并传显式区间（直接传 Headers 时 R2 运行时未按预期切分）
+    let rangeOpt: any = undefined;
+    const rangeHeader = request.headers.get("Range");
+    if (rangeHeader) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (m) {
+        if (m[1] === "" && m[2] !== "") {
+          rangeOpt = { suffix: parseInt(m[2], 10) };
+        } else if (m[1] !== "") {
+          const offset = parseInt(m[1], 10);
+          rangeOpt =
+            m[2] !== ""
+              ? { offset, length: parseInt(m[2], 10) - offset + 1 }
+              : { offset };
+        }
+      }
+    }
+    const object = await env.MUSIC_BUCKET.get(
+      key,
+      rangeOpt ? { range: rangeOpt } : undefined
+    );
     if (object === null) return json({ error: "not found" }, 404);
     const headers = new Headers();
     object.writeHttpMetadata(headers);
